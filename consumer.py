@@ -25,10 +25,23 @@ try:
         if msg.error():
             raise KafkaException(msg.error())
 
-        event = json.loads(msg.value().decode("utf-8"))
+        raw_value = msg.value().decode("utf-8").strip()
+
+        if not raw_value:
+            print("Skipped empty message")
+            consumer.commit(msg)
+            continue
+
+        try:
+            event = json.loads(raw_value)
+        except json.JSONDecodeError:
+            print(f"Skipped bad message (not JSON): {raw_value}")
+            consumer.commit(msg)
+            continue
 
         print("\nReceived shipment event:")
         print(json.dumps(event, indent=4))
+        print(f"Partition: {msg.partition()} | Offset: {msg.offset()}")
 
         # Manual commit - Maine padh liya, ab isko done mark kar do
         consumer.commit(msg)
